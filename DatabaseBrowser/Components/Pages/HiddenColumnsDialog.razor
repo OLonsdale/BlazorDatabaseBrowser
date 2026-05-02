@@ -1,0 +1,61 @@
+<MudDialog>
+    <DialogContent>
+        @if (HiddenColumns.Count == 0)
+        {
+            <MudAlert Severity="Severity.Info" Dense="true">No columns are hidden.</MudAlert>
+        }
+        else
+        {
+            <MudStack Spacing="2">
+                @foreach (var table in HiddenColumns.Keys.Order(StringComparer.OrdinalIgnoreCase).ToList())
+                {
+                    <MudPaper Outlined="true" Elevation="0" Class="pa-3">
+                        <MudText Typo="Typo.subtitle2" Class="mb-2">@table</MudText>
+                        <MudStack Spacing="1">
+                            @foreach (var column in HiddenColumns[table].Order(StringComparer.OrdinalIgnoreCase).ToList())
+                            {
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="hidden-column-row">
+                                    <MudText Typo="Typo.body2">@column</MudText>
+                                    <MudButton Variant="Variant.Text"
+                                               Color="Color.Primary"
+                                               Size="Size.Small"
+                                               StartIcon="@Icons.Material.Filled.Visibility"
+                                               OnClick="@(() => UnhideColumn(table, column))">
+                                        Unhide
+                                    </MudButton>
+                                </MudStack>
+                            }
+                        </MudStack>
+                    </MudPaper>
+                }
+            </MudStack>
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="Save">Done</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter]
+    public IMudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter]
+    public Dictionary<string, List<string>> HiddenColumns { get; set; } = [];
+
+    void UnhideColumn(string table, string column)
+    {
+        if (!HiddenColumns.TryGetValue(table, out var columns))
+            return;
+
+        columns.RemoveAll(value => string.Equals(value, column, StringComparison.OrdinalIgnoreCase));
+
+        if (columns.Count == 0)
+            HiddenColumns.Remove(table);
+    }
+
+    void Cancel() => MudDialog.Cancel();
+
+    void Save() => MudDialog.Close(DialogResult.Ok(HiddenColumns));
+}

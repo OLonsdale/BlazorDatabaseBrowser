@@ -1,0 +1,22 @@
+.where-row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+.where-join {
+    flex: 0 0 100px;
+}
+
+.where-column {
+    flex: 1 1 220px;
+}
+
+.where-operator {
+    flex: 0 0 150px;
+}
+
+.where-value {
+    flex: 1 1 260px;
+}

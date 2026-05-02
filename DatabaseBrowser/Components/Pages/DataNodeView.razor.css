@@ -1,0 +1,86 @@
+.data-node {
+    overflow-x: auto;
+}
+
+.node-table {
+    min-width: max-content;
+}
+
+.column-header {
+    min-width: 120px;
+}
+
+.node-query {
+    margin-bottom: 12px;
+    padding: 10px;
+    border: 1px solid var(--mud-palette-lines-default);
+    border-radius: 6px;
+}
+
+.node-query-title {
+    margin-bottom: 6px;
+}
+
+.node-query-row {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+
+.node-query-join {
+    flex: 0 0 100px;
+}
+
+.node-query-column {
+    flex: 1 1 220px;
+}
+
+.node-query-operator {
+    flex: 0 0 150px;
+}
+
+.node-query-value {
+    flex: 1 1 240px;
+}
+
+.relation-column-header {
+    background: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
+}
+
+.relation-cell {
+    background: color-mix(in srgb, var(--mud-palette-primary) 7%, transparent);
+}
+
+.relation-cell-button {
+    min-width: 0;
+    padding: 0;
+    text-transform: none;
+}
+
+.incoming-relations {
+    margin-top: 12px;
+}
+
+.incoming-relations-title {
+    margin-bottom: 6px;
+}
+
+.incoming-relations-actions {
+    flex-wrap: wrap;
+}
+
+.custom-columns-cell {
+    max-height: 180px;
+    max-width: 520px;
+    overflow: auto;
+    word-break: break-word;
+}
+
+.custom-columns-table {
+    min-width: 320px;
+}
+
+.custom-columns-raw {
+    white-space: pre-wrap;
+}
