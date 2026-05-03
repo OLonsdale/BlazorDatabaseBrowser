@@ -1,561 +1,400 @@
 @using System.Xml.Linq
+@using SortDirection = MudBlazor.SortDirection
+@using DatabaseBrowser.Data
+@using static DatabaseBrowser.Data.Statics
+
+@using DatabaseBrowser.Data
 
 <MudPaper Class="data-node pa-3 mb-3" Elevation="0" Outlined="true" Style="@IndentStyle">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="mb-2">
+
+    <MudStack Row AlignItems="AlignItems.Center" Spacing="1" Class="mb-2">
         @if (CanExpand)
         {
-            <MudIconButton Icon="@ExpandIcon"
-                           Color="Color.Primary"
-                           Size="Size.Small"
-                           OnClick="Expand"/>
+            <MudIconButton Icon="@ExpandIcon" Size="Size.Small" OnClick="Expand"/>
         }
+
         <MudText Typo="Typo.subtitle2">@Node.Table (@Node.Rows.Count)</MudText>
+
         @if (!string.IsNullOrWhiteSpace(Node.RelationDescription))
         {
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">@Node.RelationDescription</MudChip>
+            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+                @Node.RelationDescription
+            </MudChip>
         }
     </MudStack>
 
     @if (CanQuery)
     {
         <div class="node-query">
-            @if (ShowWhereControls)
+
+            @if (!Node.IsRoot)
             {
                 <MudText Typo="Typo.subtitle2" Class="node-query-title">Where</MudText>
+
                 <MudStack Spacing="1">
-                    @foreach (var clause in Node.QueryWhereClauses)
+                    @foreach (var c in Node.QueryWhereClauses)
                     {
                         <div class="node-query-row">
-                            @if (clause != Node.QueryWhereClauses[0])
+
+                            @if (c != Node.QueryWhereClauses[0])
                             {
-                                <MudSelect T="Home.LogicalConnector"
-                                           Label="Join"
-                                           @bind-Value="clause.Connector"
-                                           Variant="Variant.Outlined"
-                                           Dense="true"
-                                           Class="node-query-join">
-                                    <MudSelectItem Value="Home.LogicalConnector.And">And</MudSelectItem>
-                                    <MudSelectItem Value="Home.LogicalConnector.Or">Or</MudSelectItem>
+                                <MudSelect T="LogicalConnector" @bind-Value="c.Connector" Dense>
+                                    <MudSelectItem Value="LogicalConnector.And">And</MudSelectItem>
+                                    <MudSelectItem Value="LogicalConnector.Or">Or</MudSelectItem>
                                 </MudSelect>
                             }
 
-                            <MudAutocomplete T="string"
-                                             Label="Column"
-                                             @bind-Value="clause.Column"
-                                             SearchFunc="SearchNodeColumns"
-                                             Variant="Variant.Outlined"
-                                             Dense="true"
-                                             Clearable="true"
-                                             ResetValueOnEmptyText="true"
-                                             CoerceText="true"
-                                             MaxItems="100"
-                                             Class="node-query-column"/>
+                            @ColumnPicker(c.Column, v => c.Column = v)
 
-                            <MudSelect T="Home.WhereOperator"
-                                       Label="Operator"
-                                       @bind-Value="clause.Operator"
-                                       Variant="Variant.Outlined"
-                                       Dense="true"
-                                       Class="node-query-operator">
-                                <MudSelectItem Value="Home.WhereOperator.Equals">=</MudSelectItem>
-                                <MudSelectItem Value="Home.WhereOperator.NotEquals">&lt;&gt;</MudSelectItem>
-                                <MudSelectItem Value="Home.WhereOperator.GreaterThan">&gt;</MudSelectItem>
-                                <MudSelectItem Value="Home.WhereOperator.GreaterThanOrEqual">&gt;=</MudSelectItem>
-                                <MudSelectItem Value="Home.WhereOperator.LessThan">&lt;</MudSelectItem>
-                                <MudSelectItem Value="Home.WhereOperator.LessThanOrEqual">&lt;=</MudSelectItem>
-                                <MudSelectItem Value="Home.WhereOperator.Like">LIKE</MudSelectItem>
-                                <MudSelectItem Value="Home.WhereOperator.IsNull">IS NULL</MudSelectItem>
-                                <MudSelectItem Value="Home.WhereOperator.IsNotNull">IS NOT NULL</MudSelectItem>
+                            <MudSelect T="WhereOperator" @bind-Value="c.Operator" Dense>
+                                @foreach (var op in WhereOps)
+                                {
+                                    <MudSelectItem Value="@op.Value">@op.Key</MudSelectItem>
+                                }
                             </MudSelect>
 
-                            <MudTextField T="string"
-                                          Label="Value"
-                                          @bind-Value="clause.Value"
-                                          Variant="Variant.Outlined"
-                                          Disabled="clause.Operator is Home.WhereOperator.IsNull or Home.WhereOperator.IsNotNull"
-                                          Class="node-query-value"/>
+                            <MudTextField @bind-Value="c.Value"
+                                          Disabled="c.Operator is WhereOperator.IsNull or WhereOperator.IsNotNull"/>
 
                             <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                                           Color="Color.Error"
-                                           Size="Size.Small"
-                                           Disabled="@(Node.QueryWhereClauses.Count == 1)"
-                                           OnClick="@(() => RemoveWhereClause(clause))"/>
+                                           Disabled="Node.QueryWhereClauses.Count == 1"
+                                           OnClick="@(() => Node.QueryWhereClauses.Remove(c))"/>
                         </div>
                     }
                 </MudStack>
             }
 
-            <MudText Typo="Typo.subtitle2" Class="@SortTitleClass">Sort</MudText>
+            <MudText Typo="Typo.subtitle2" Class="node-query-title mt-2">Sort</MudText>
+
             <MudStack Spacing="1">
-                @foreach (var clause in Node.QuerySortClauses)
+                @foreach (var c in Node.QuerySortClauses)
                 {
                     <div class="node-query-row">
-                        <MudAutocomplete T="string"
-                                         Label="Column"
-                                         @bind-Value="clause.Column"
-                                         SearchFunc="SearchNodeColumns"
-                                         Variant="Variant.Outlined"
-                                         Dense="true"
-                                         Clearable="true"
-                                         ResetValueOnEmptyText="true"
-                                         CoerceText="true"
-                                         MaxItems="100"
-                                         Class="node-query-column"/>
 
-                        <MudSelect T="Home.SortDirection"
-                                   Label="Direction"
-                                   @bind-Value="clause.Direction"
-                                   Variant="Variant.Outlined"
-                                   Dense="true"
-                                   Class="node-query-operator">
-                            <MudSelectItem Value="Home.SortDirection.Ascending">Ascending</MudSelectItem>
-                            <MudSelectItem Value="Home.SortDirection.Descending">Descending</MudSelectItem>
+                        @ColumnPicker(c.Column, v => c.Column = v)
+
+                        <MudSelect T="Data.SortDirection" @bind-Value="c.Direction" Dense>
+                            <MudSelectItem Value="SortDirection.Ascending">Ascending</MudSelectItem>
+                            <MudSelectItem Value="SortDirection.Descending">Descending</MudSelectItem>
                         </MudSelect>
 
                         <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                                       Color="Color.Error"
-                                       Size="Size.Small"
-                                       Disabled="@(Node.QuerySortClauses.Count == 1)"
-                                       OnClick="@(() => RemoveSortClause(clause))"/>
+                                       Disabled="Node.QuerySortClauses.Count == 1"
+                                       OnClick="@(() => Node.QuerySortClauses.Remove(c))"/>
                     </div>
                 }
             </MudStack>
 
-            <MudStack Row="true" Spacing="1" Class="mt-2">
-                @if (ShowWhereControls)
+            <MudStack Row Spacing="1" Class="mt-2">
+                @if (!Node.IsRoot)
                 {
-                    <MudButton Variant="Variant.Outlined"
-                               Color="Color.Primary"
-                               Size="Size.Small"
-                               StartIcon="@Icons.Material.Filled.Add"
-                               OnClick="AddWhereClause">
-                        Clause
-                    </MudButton>
+                    <MudButton Size="Size.Small" OnClick="@(() => Node.QueryWhereClauses.Add(new()))">Clause</MudButton>
                 }
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Primary"
-                           Size="Size.Small"
-                           StartIcon="@Icons.Material.Filled.Sort"
-                           OnClick="AddSortClause">
-                    Sort
-                </MudButton>
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Size="Size.Small"
-                           StartIcon="@Icons.Material.Filled.FilterAlt"
-                           OnClick="ApplyQuery">
-                    Apply
-                </MudButton>
-                <MudButton Variant="Variant.Text"
-                           Color="Color.Default"
-                           Size="Size.Small"
-                           OnClick="ClearQuery">
-                    Clear
-                </MudButton>
+                <MudButton Size="Size.Small" OnClick="@(() => Node.QuerySortClauses.Add(new()))">Sort</MudButton>
+                <MudButton Size="Size.Small" OnClick="ApplyQuery">Apply</MudButton>
+                <MudButton Size="Size.Small" OnClick="ClearQuery">Clear</MudButton>
             </MudStack>
 
             @if (!string.IsNullOrWhiteSpace(Node.QueryError))
             {
-                <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-2">@Node.QueryError</MudAlert>
+                <MudAlert Severity="Severity.Warning" Dense>@Node.QueryError</MudAlert>
             }
         </div>
     }
 
     @if (Node.Rows.Any())
     {
-        var visibleColumns = GetVisibleColumns();
+        var cols = Node.Columns.Where(c => !IsHidden(c)).ToList();
 
-        @if (visibleColumns.Count == 0)
+        @if (!cols.Any())
         {
-            <MudAlert Severity="Severity.Info" Dense="true">All columns for this table are hidden.</MudAlert>
+            <MudAlert Severity="Severity.Info" Dense>All columns hidden</MudAlert>
         }
         else
         {
             <MudTable T="Dictionary<string, object>"
                       Items="Node.Rows"
-                      Dense="true"
-                      Hover="true"
-                      Bordered="true"
-                      Striped="true"
-                      Breakpoint="Breakpoint.None"
-                      Elevation="0"
-                      OnRowClick="HandleRowClick"
-                      Class="node-table">
+                      Dense Hover Bordered Striped
+                      OnRowClick="HandleRowClick">
+
                 <HeaderContent>
-                    @foreach (var column in visibleColumns)
+                    @foreach (var col in cols)
                     {
-                        <MudTh Class="@HeaderClass(column)">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1" Class="column-header">
-                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                    <span>@column</span>
-                                    @if (HasRelation(column))
+                        var outgoingRelation = GetOutgoingRelation(col);
+
+                        <MudTh Class="@(outgoingRelation is not null ? "relation-column-header" : null)">
+                            <MudStack Row Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
+
+                                <MudStack Row Spacing="1" AlignItems="AlignItems.Center">
+                                    <span>@col</span>
+
+                                    @if (outgoingRelation is not null)
                                     {
-                                        <MudTooltip Text="@GetRelationTooltip(column)">
-                                            <MudIcon Icon="@Icons.Material.Filled.AccountTree"
-                                                     Size="Size.Small"
-                                                     Color="Color.Primary"/>
+                                        <MudTooltip Text="@RelationTooltip(outgoingRelation)">
+                                            <MudIcon Icon="@RelationIcon(outgoingRelation)" Size="Size.Small"/>
                                         </MudTooltip>
                                     }
                                 </MudStack>
-                                <MudTooltip Text="Hide column">
-                                    <MudIconButton Icon="@Icons.Material.Filled.VisibilityOff"
-                                                   Size="Size.Small"
-                                                   Color="Color.Default"
-                                                   OnClick="@(() => HideColumn(column))"/>
-                                </MudTooltip>
+
+                                <MudIconButton Icon="@Icons.Material.Filled.VisibilityOff"
+                                               Size="Size.Small"
+                                               OnClick="@(() => HideColumn(col))"/>
                             </MudStack>
                         </MudTh>
                     }
                 </HeaderContent>
-                <RowTemplate Context="row">
-                    @foreach (var column in visibleColumns)
-                    {
-                        var relation = GetRelation(column);
 
-                        <MudTd DataLabel="@column" Class="@CellClass(column)" Style="@CellStyle(column)">
-                            @if (IsCustomColumnsColumn(column))
+                <RowTemplate Context="row">
+                    @foreach (var col in cols)
+                    {
+                        var rel = GetOutgoingRelation(col);
+
+                        <MudTd Class="@(rel is not null ? "relation-cell" : null)"
+                               Style="@(IsCustom(col) ? "vertical-align:top;" : null)">
+
+                            @if (IsCustom(col))
                             {
-                                @CustomColumnsCell(GetCellText(row, column))
+                                @CustomColumnsCell(Text(row, col))
                             }
-                            else if (relation is not null && HasRelationValue(row, column))
+                            else if (rel is not null && HasValue(row, col))
                             {
-                                <MudTooltip Text="@GetRelationActionText(relation.Value)">
-                                    <MudButton Variant="Variant.Text"
-                                               Color="Color.Primary"
-                                               Size="Size.Small"
-                                               Class="relation-cell-button"
-                                               OnClick="@(() => LoadRelation(row, relation.Value))">
-                                        @GetCellText(row, column)
-                                    </MudButton>
-                                </MudTooltip>
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Outlined"
+                                           EndIcon="@Icons.Material.Filled.SubdirectoryArrowRight"
+                                           OnClick="@(() => LoadRelation(row, rel))">
+                                    @Text(row, col)
+                                </MudButton>
                             }
                             else
                             {
-                                @GetCellText(row, column)
+                                @Text(row, col)
                             }
                         </MudTd>
                     }
                 </RowTemplate>
+
             </MudTable>
 
-            var incomingRelationActions = GetIncomingRelationActions();
-
-            @if (incomingRelationActions.Count > 0)
+            @if (Incoming.Any())
             {
-                <div class="incoming-relations">
-                    <MudText Typo="Typo.subtitle2" Class="incoming-relations-title">Incoming relations</MudText>
-                    <MudStack Row="true" Spacing="1" Class="incoming-relations-actions">
-                        @foreach (var action in incomingRelationActions)
-                        {
-                            <MudButton Variant="Variant.Outlined"
-                                       Color="Color.Primary"
-                                       Size="Size.Small"
-                                       StartIcon="@Icons.Material.Filled.CallReceived"
-                                       OnClick="@(() => LoadRelation(action.Row, (action.ForeignKey, Home.RelationDirection.Incoming)))">
-                                @GetIncomingRelationLabel(action)
+                <MudText Typo="Typo.subtitle2" Class="mt-2">Incoming relations</MudText>
+
+                <MudToolBar WrapContent Gutters="false" Dense>
+                    @foreach (var a in Incoming)
+                    {
+                        <MudTooltip Text="@RelationTooltip(a.Fk)">
+                            <MudButton Size="Size.Small"
+                                       Variant="Variant.Outlined"
+                                       StartIcon="@RelationIcon(a.Fk)"
+                                       OnClick="@(() => LoadRelation(a.Row, a.Fk, RelationDirection.Incoming))">
+                                @a.Fk.FromTable@(a.Count >= 0 ? $" ({a.Count})" : "")
                             </MudButton>
-                        }
-                    </MudStack>
-                </div>
+                        </MudTooltip>
+                    }
+                </MudToolBar>
             }
         }
     }
     else if (Node.Columns.Any() && Node.DeferredLoad is null)
     {
-        <MudAlert Severity="Severity.Info" Dense="true">No rows match this query.</MudAlert>
+        <MudAlert Severity="Severity.Info" Dense>No rows match this query.</MudAlert>
     }
 
     @if (Node.IsExpanded)
     {
-        foreach (var child in Node.Children)
+        @foreach (var child in Node.Children)
         {
             <DataNodeView Node="child"
                           ForeignKeys="ForeignKeys"
                           PrimaryKeys="PrimaryKeys"
                           HiddenColumns="HiddenColumns"
+                          ColumnAliases="ColumnAliases"
+                          HideEmptyIncomingRelations="HideEmptyIncomingRelations"
                           OnHideColumn="OnHideColumn"
                           OnExpand="OnExpand"
                           OnLoadRelation="OnLoadRelation"
                           OnApplyQuery="OnApplyQuery"
                           OnFilterByPrimaryKey="OnFilterByPrimaryKey"
-                          Depth="@(Depth + 1)"/>
+                          Depth="@(Depth + 1)" />
         }
     }
+
 </MudPaper>
 
 @code {
-    [Parameter, EditorRequired]
-    public Home.DataNode Node { get; set; } = default!;
 
-    [Parameter, EditorRequired]
-    public EventCallback<Home.DataNode> OnExpand { get; set; }
+    [Parameter, EditorRequired] public DataNode Node { get; set; } = default!;
+    [Parameter] public EventCallback<DataNode> OnExpand { get; set; }
+    [Parameter] public EventCallback<RelationLoadRequest> OnLoadRelation { get; set; }
+    [Parameter] public EventCallback<QueryUpdateRequest> OnApplyQuery { get; set; }
+    [Parameter] public EventCallback<PrimaryKeyFilterRequest> OnFilterByPrimaryKey { get; set; }
+    [Parameter] public EventCallback<ColumnVisibilityRequest> OnHideColumn { get; set; }
 
-    [Parameter, EditorRequired]
-    public EventCallback<Home.RelationLoadRequest> OnLoadRelation { get; set; }
-
-    [Parameter, EditorRequired]
-    public EventCallback<Home.QueryUpdateRequest> OnApplyQuery { get; set; }
-
-    [Parameter, EditorRequired]
-    public EventCallback<Home.PrimaryKeyFilterRequest> OnFilterByPrimaryKey { get; set; }
-
-    [Parameter, EditorRequired]
-    public EventCallback<ColumnVisibilityRequest> OnHideColumn { get; set; }
-
+    [Parameter] public IReadOnlyList<ForeignKey> ForeignKeys { get; set; } = [];
+    [Parameter] public IReadOnlyList<PrimaryKeyColumn> PrimaryKeys { get; set; } = [];
+    [Parameter] public IReadOnlyDictionary<string, List<string>> HiddenColumns { get; set; } = new Dictionary<string, List<string>>();
+    [Parameter] public bool HideEmptyIncomingRelations { get; set; } = true;
+    [Parameter] public int Depth { get; set; }
     [Parameter]
-    public IReadOnlyList<Home.ForeignKey> ForeignKeys { get; set; } = [];
-
-    [Parameter]
-    public IReadOnlyList<Home.PrimaryKeyColumn> PrimaryKeys { get; set; } = [];
-
-    [Parameter]
-    public IReadOnlyDictionary<string, List<string>> HiddenColumns { get; set; } = new Dictionary<string, List<string>>();
-
-    [Parameter]
-    public int Depth { get; set; }
+    public IReadOnlyDictionary<(string Table, string Column), Dictionary<string, string>> ColumnAliases { get; set; }
+        = new Dictionary<(string Table, string Column), Dictionary<string, string>>();
 
     string IndentStyle => $"margin-left:{Math.Min(Depth * 20, 120)}px;";
-
     bool CanExpand => Node.DeferredLoad is not null || Node.Children.Count > 0;
+    bool CanQuery => Node.DeferredLoad is null && Node.Columns.Any() && Node.Rows.Count > 1;
+    string ExpandIcon => Node.IsExpanded ? Icons.Material.Filled.KeyboardArrowDown : Icons.Material.Filled.Add;
 
-    bool CanQuery => Node.DeferredLoad is null && Node.Columns.Any();
-
-    bool ShowWhereControls => !Node.IsRoot;
-
-    string SortTitleClass => ShowWhereControls ? "node-query-title mt-2" : "node-query-title";
-
-    string ExpandIcon => Node.IsExpanded
-        ? Icons.Material.Filled.KeyboardArrowDown
-        : Icons.Material.Filled.Add;
-
-    async Task Expand() => await OnExpand.InvokeAsync(Node);
-
-    async Task HideColumn(string column) =>
-        await OnHideColumn.InvokeAsync(new ColumnVisibilityRequest(Node.Table, column));
-
-    Task<IEnumerable<string>> SearchNodeColumns(string? value, CancellationToken cancellationToken) =>
-        Task.FromResult(SearchColumns(value));
-
-    IEnumerable<string> SearchColumns(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return Node.Columns;
-
-        return Node.Columns.Where(column => column.Contains(value, StringComparison.OrdinalIgnoreCase));
-    }
-
-    void AddWhereClause() => Node.QueryWhereClauses.Add(new Home.WhereClause());
-
-    void RemoveWhereClause(Home.WhereClause clause)
-    {
-        if (Node.QueryWhereClauses.Count == 1)
-            return;
-
-        Node.QueryWhereClauses.Remove(clause);
-    }
-
-    void AddSortClause() => Node.QuerySortClauses.Add(new Home.SortClause());
-
-    void RemoveSortClause(Home.SortClause clause)
-    {
-        if (Node.QuerySortClauses.Count == 1)
-            return;
-
-        Node.QuerySortClauses.Remove(clause);
-    }
-
-    async Task ApplyQuery() =>
-        await OnApplyQuery.InvokeAsync(new Home.QueryUpdateRequest(Node));
+    Task Expand() => OnExpand.InvokeAsync(Node);
+    Task ApplyQuery() => OnApplyQuery.InvokeAsync(new(Node));
 
     async Task ClearQuery()
     {
-        if (ShowWhereControls)
-            Node.QueryWhereClauses = [new()];
-
+        if (!Node.IsRoot) Node.QueryWhereClauses = [new()];
         Node.QuerySortClauses = [new()];
         await ApplyQuery();
     }
+
+    Task HideColumn(string c) => OnHideColumn.InvokeAsync(new(Node.Table, c));
+
+    RenderFragment ColumnPicker(string value, Action<string> set) => @<MudAutocomplete T="string"
+                                                                                       Value="value"
+                                                                                       ValueChanged="set"
+                                                                                       SearchFunc="Search"
+                                                                                       Dense Clearable/>;
+
+    Task<IEnumerable<string>> Search(string? v, CancellationToken _) =>
+        Task.FromResult(string.IsNullOrWhiteSpace(v)
+            ? Node.Columns
+            : Node.Columns.Where(x => x.Contains(v, StringComparison.OrdinalIgnoreCase)));
+
+    bool IsHidden(string c) =>
+        HiddenColumns.TryGetValue(Node.Table, out var cols) &&
+        cols.Contains(c, StringComparer.OrdinalIgnoreCase);
+
+    bool HasPrimaryKey() =>
+        PrimaryKeys.Any(pk => pk.Table.Equals(Node.Table, StringComparison.OrdinalIgnoreCase));
 
     async Task HandleRowClick(TableRowClickEventArgs<Dictionary<string, object>> args)
     {
         if (args.MouseEventArgs.Detail != 2 || args.Item is null || !HasPrimaryKey())
             return;
 
-        await OnFilterByPrimaryKey.InvokeAsync(new Home.PrimaryKeyFilterRequest(Node, args.Item));
+        await OnFilterByPrimaryKey.InvokeAsync(new(Node, args.Item));
     }
 
-    bool HasPrimaryKey() =>
-        PrimaryKeys.Any(primaryKey => string.Equals(primaryKey.Table, Node.Table, StringComparison.OrdinalIgnoreCase));
+    ForeignKey? GetOutgoingRelation(string col) =>
+        ForeignKeys.FirstOrDefault(f =>
+            f.FromTable.Equals(Node.Table, StringComparison.OrdinalIgnoreCase) &&
+            f.FromColumn.Equals(col, StringComparison.OrdinalIgnoreCase));
 
-    List<string> GetVisibleColumns() =>
-        Node.Columns
-            .Where(column => !IsHiddenColumn(column))
-            .ToList();
+    static string RelationIcon(ForeignKey fk) =>
+        fk.IsInferred
+            ? Icons.Material.Filled.AutoFixHigh
+            : Icons.Material.Filled.AccountTree;
 
-    bool IsHiddenColumn(string column)
+    static string RelationTooltip(ForeignKey fk) =>
+        fk.IsInferred
+            ? $"{fk.FromTable}.{fk.FromColumn} -> {fk.ToTable}.{fk.ToColumn} inferred: {fk.InferenceReason}"
+            : $"{fk.FromTable}.{fk.FromColumn} -> {fk.ToTable}.{fk.ToColumn}";
+
+    static bool HasValue(Dictionary<string, object> row, string col) =>
+        row.TryGetValue(col, out var v) && !Statics.IsEmptyRelationValue(v);
+
+    string Text(Dictionary<string, object> row, string col)
     {
-        if (!HiddenColumns.TryGetValue(Node.Table, out var columns))
-            return false;
+        if (!row.TryGetValue(col, out var value))
+            return "";
 
-        return columns.Contains(column, StringComparer.OrdinalIgnoreCase);
-    }
+        var text = value?.ToString() ?? "";
 
-    string HeaderClass(string columnName) =>
-        HasRelation(columnName) ? "relation-column-header" : string.Empty;
-
-    string CellClass(string columnName) =>
-        HasRelation(columnName) ? "relation-cell" : string.Empty;
-
-    static string? CellStyle(string columnName) =>
-        IsCustomColumnsColumn(columnName) ? "vertical-align:top;" : null;
-
-    bool HasRelation(string columnName) => GetRelation(columnName) is not null;
-
-    (Home.ForeignKey ForeignKey, Home.RelationDirection Direction)? GetRelation(string columnName)
-    {
-        var outgoing = ForeignKeys.FirstOrDefault(fk =>
-            string.Equals(fk.FromTable, Node.Table, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(fk.FromColumn, columnName, StringComparison.OrdinalIgnoreCase));
-
-        if (outgoing is not null)
-            return (outgoing, Home.RelationDirection.Outgoing);
-
-        var incoming = ForeignKeys.FirstOrDefault(fk =>
-            string.Equals(fk.ToTable, Node.Table, StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(fk.ToColumn, columnName, StringComparison.OrdinalIgnoreCase));
-
-        if (incoming is not null)
-            return (incoming, Home.RelationDirection.Incoming);
-
-        return null;
-    }
-
-    string GetRelationTooltip(string columnName)
-    {
-        var relation = GetRelation(columnName);
-        return relation is null
-            ? string.Empty
-            : GetRelationActionText(relation.Value);
-    }
-
-    List<IncomingRelationAction> GetIncomingRelationActions()
-    {
-        var incomingRelations = ForeignKeys
-            .Where(fk => string.Equals(fk.ToTable, Node.Table, StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        if (incomingRelations.Count == 0)
-            return [];
-
-        var actions = new List<IncomingRelationAction>();
-
-        foreach (var row in Node.Rows)
+        if (ColumnAliases.TryGetValue((Node.Table, col), out var aliases) &&
+            aliases.TryGetValue(text, out var alias))
         {
-            foreach (var relation in incomingRelations)
+            return $"{alias} ({text})";
+        }
+
+        return text;
+    }
+
+    static bool IsCustom(string c) => c.Equals("CustomColumns", StringComparison.OrdinalIgnoreCase);
+
+    Task LoadRelation(Dictionary<string, object> row, ForeignKey fk) =>
+        LoadRelation(row, fk, RelationDirection.Outgoing);
+
+    async Task LoadRelation(Dictionary<string, object> row, ForeignKey fk, RelationDirection direction)
+        => await OnLoadRelation.InvokeAsync(new(Node, row, fk, direction));
+
+    IEnumerable<(Dictionary<string, object> Row, ForeignKey Fk, int Count)> Incoming =>
+        Node.Rows.Count == 1
+            ? from fk in ForeignKeys
+            where fk.ToTable.Equals(Node.Table, StringComparison.OrdinalIgnoreCase)
+            let row = Node.Rows[0]
+            where HasValue(row, fk.ToColumn)
+            let key = BuildRelationKey(RelationDirection.Incoming, fk, row[fk.ToColumn])
+            let count = Node.IncomingRelationCounts.TryGetValue(key, out var c) ? c : -1
+            where !HideEmptyIncomingRelations || count != 0
+            select (row, fk, count)
+            : [];
+
+    static readonly Dictionary<string, WhereOperator> WhereOps = new()
+    {
+        ["="] = WhereOperator.Equals,
+        ["<>"] = WhereOperator.NotEquals,
+        [">"] = WhereOperator.GreaterThan,
+        [">="] = WhereOperator.GreaterThanOrEqual,
+        ["<"] = WhereOperator.LessThan,
+        ["<="] = WhereOperator.LessThanOrEqual,
+        ["LIKE"] = WhereOperator.Like,
+        ["IS NULL"] = WhereOperator.IsNull,
+        ["IS NOT NULL"] = WhereOperator.IsNotNull
+    };
+
+    RenderFragment CustomColumnsCell(string xml) => @<div>
+                                                        @{
+                                                            List<(string k, string v)> vals = [];
+
+                                                            try
+                                                            {
+                                                                vals = XDocument.Parse(xml)
+                                                                    .Descendants("CustomColumn")
+                                                                    .Select(x => (x.Element("Name")?.Value ?? "", x.Element("Value")?.Value ?? ""))
+                                                                    .Where(x => x.Item1 != "")
+                                                                    .ToList();
+                                                            }
+                                                            catch
+                                                            {
+                                                            }
+                                                        }
+
+                                                        @if (!vals.Any())
+                                                        {
+                                                            @xml
+                                                        }
+                                                        else
+                                                        {
+                                                            <MudButton Size="Size.Small"
+                                                                       Variant="Variant.Outlined"
+                                                                       OnClick="@(() => ShowCustomFieldsDialog(vals, xml))">
+                                                                @vals.Count Custom Fields
+                                                            </MudButton>
+                                                        }
+                                                    </div>;
+
+    async Task ShowCustomFieldsDialog(List<(string k, string v)> vals, string xml)
+    {
+        await DialogService.ShowAsync<CustomFieldsDialog>(
+            "Custom columns",
+            new DialogParameters<CustomFieldsDialog>
             {
-                if (!HasRelationValue(row, relation.ToColumn))
-                    continue;
-
-                actions.Add(new IncomingRelationAction(row, relation));
-            }
-        }
-
-        return actions;
+                { x => x.Values, vals },
+                { x => x.RawXml, xml }
+            },
+            new DialogOptions
+            {
+                CloseButton = true,
+                FullWidth = true,
+                MaxWidth = MaxWidth.Medium
+            });
     }
 
-    static string GetIncomingRelationLabel(IncomingRelationAction action)
-    {
-        var value = GetCellText(action.Row, action.ForeignKey.ToColumn);
-        return $"{action.ForeignKey.FromTable}";
-        //where {action.ForeignKey.FromColumn} = {value}
-    }
-
-    static string GetRelationActionText((Home.ForeignKey ForeignKey, Home.RelationDirection Direction) relation) =>
-        relation.Direction == Home.RelationDirection.Outgoing
-            ? $"Show {relation.ForeignKey.ToTable}"
-            : $"Show {relation.ForeignKey.FromTable}";
-
-    static bool HasRelationValue(Dictionary<string, object> row, string columnName)
-    {
-        if (!row.TryGetValue(columnName, out var value) || value is null or DBNull)
-            return false;
-
-        return !string.IsNullOrWhiteSpace(value.ToString());
-    }
-
-    async Task LoadRelation(
-        Dictionary<string, object> row,
-        (Home.ForeignKey ForeignKey, Home.RelationDirection Direction) relation)
-    {
-        await OnLoadRelation.InvokeAsync(new Home.RelationLoadRequest(
-            Node,
-            row,
-            relation.ForeignKey,
-            relation.Direction));
-    }
-
-    static bool IsCustomColumnsColumn(string columnName) =>
-        string.Equals(columnName, "CustomColumns", StringComparison.OrdinalIgnoreCase);
-
-    static string GetCellText(Dictionary<string, object> row, string columnName) =>
-        row.TryGetValue(columnName, out var value) ? value?.ToString() ?? string.Empty : string.Empty;
-
-    static List<CustomColumnValue> ParseCustomColumns(string xml)
-    {
-        if (string.IsNullOrWhiteSpace(xml))
-            return [];
-
-        try
-        {
-            var document = XDocument.Parse(xml);
-
-            return document
-                .Descendants("CustomColumn")
-                .Select(column => new CustomColumnValue(
-                    column.Element("Name")?.Value.Trim() ?? string.Empty,
-                    column.Element("Value")?.Value ?? string.Empty))
-                .Where(column => !string.IsNullOrWhiteSpace(column.Name))
-                .ToList();
-        }
-        catch
-        {
-            return [];
-        }
-    }
-
-    static RenderFragment CustomColumnsCell(string xml) => @<div class="custom-columns-cell">
-        @{
-            var values = ParseCustomColumns(xml);
-        }
-
-        @if (values.Count == 0)
-        {
-            <div class="custom-columns-raw">@xml</div>
-        }
-        else
-        {
-            <MudTable T="CustomColumnValue"
-                      Items="values"
-                      Dense="true"
-                      Bordered="true"
-                      Elevation="0"
-                      Class="custom-columns-table">
-                <HeaderContent>
-                    <MudTh>Key</MudTh>
-                    <MudTh>Value</MudTh>
-                </HeaderContent>
-                <RowTemplate Context="customColumn">
-                    <MudTd DataLabel="Key">@customColumn.Name</MudTd>
-                    <MudTd DataLabel="Value">@customColumn.Value</MudTd>
-                </RowTemplate>
-            </MudTable>
-        }
-    </div>;
-
-    public record CustomColumnValue(string Name, string Value);
-
-    record IncomingRelationAction(
-        Dictionary<string, object> Row,
-        Home.ForeignKey ForeignKey
-    );
 }

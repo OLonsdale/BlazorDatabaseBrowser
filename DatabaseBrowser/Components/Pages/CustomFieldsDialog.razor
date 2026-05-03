@@ -1,0 +1,56 @@
+@using MudBlazor
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">Custom columns</MudText>
+    </TitleContent>
+
+    <DialogContent>
+        <MudTable Height="20ch" Items="Values" Dense Hover Bordered>
+            <HeaderContent>
+                <MudTh>Name</MudTh>
+                <MudTh>Value</MudTh>
+            </HeaderContent>
+
+            <RowTemplate Context="c">
+                <MudTd>@c.k</MudTd>
+                <MudTd>@c.v</MudTd>
+            </RowTemplate>
+
+            <NoRecordsContent>
+                <MudText Typo="Typo.body2">No custom column values found.</MudText>
+            </NoRecordsContent>
+        </MudTable>
+
+        <MudButton Class="mt-3"
+                   Size="Size.Small"
+                   Variant="Variant.Outlined"
+                   OnClick="@(() => showRaw = !showRaw)">
+            @(showRaw ? "Hide raw XML" : "Raw XML")
+        </MudButton>
+
+        @if (showRaw)
+        {
+            <MudPaper Class="pa-2 mt-2" Outlined>
+                <MudText Typo="Typo.body2" Style="white-space: pre-wrap; font-family: monospace;">
+                    @RawXml
+                </MudText>
+            </MudPaper>
+        }
+    </DialogContent>
+
+    <DialogActions>
+        <MudButton OnClick="Close">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; } = default!;
+
+    bool showRaw;
+
+    [Parameter] public List<(string k, string v)> Values { get; set; } = [];
+    [Parameter] public string RawXml { get; set; } = "";
+
+    void Close() => MudDialog.Close();
+}

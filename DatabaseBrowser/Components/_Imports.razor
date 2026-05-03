@@ -12,3 +12,11 @@
 @using DatabaseBrowser.Components.Pages
 @using DatabaseBrowser.Services
 @using MudBlazor
+@using DatabaseBrowser.Data
+
+@using static DatabaseBrowser.Data.Statics
+@using static DatabaseBrowser.Services.DatabaseBrowserQueryBuilder
+
+@inject BrowserPersistenceService Persistence
+@inject DatabaseBrowserService BrowserService
+@inject IDialogService DialogService

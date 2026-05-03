@@ -19,6 +19,10 @@ public class BrowserPersistenceState
 {
     public string? LastDatabase { get; set; }
     public Dictionary<string, DatabasePersistenceState> Databases { get; set; } = [];
+    public string? LastTable { get; set; }
+    public Dictionary<string, List<string>> HiddenColumns { get; set; } = [];
+    public Dictionary<string, TablePersistenceState> Tables { get; set; } = [];
+    public Dictionary<string, Dictionary<string, ColumnPersistenceState>> Columns { get; set; } = [];
 }
 
 public class DatabasePersistenceState
@@ -26,6 +30,19 @@ public class DatabasePersistenceState
     public string? LastTable { get; set; }
     public Dictionary<string, List<string>> HiddenColumns { get; set; } = [];
     public Dictionary<string, TablePersistenceState> Tables { get; set; } = [];
+}
+
+public class ColumnPersistenceState
+{
+    public Dictionary<string, string> Aliases { get; set; } = [];
+    public PersistedRelationOverride? RelationOverride { get; set; }
+}
+
+public class PersistedRelationOverride
+{
+    public string ToTable { get; set; } = "";
+    public string ToColumn { get; set; } = "";
+    public string Reason { get; set; } = "Manual override";
 }
 
 public class TablePersistenceState

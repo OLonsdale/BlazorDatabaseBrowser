@@ -1,3 +1,6 @@
 .hidden-column-row {
     min-height: 36px;
+    outline-color: #e50000;
+    outline-style: solid;
+    outline-width: 1px;
 }

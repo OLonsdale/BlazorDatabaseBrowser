@@ -1,86 +1,44 @@
 ﻿@page "/"
-@using Microsoft.Data.SqlClient
-@using System.Data
-@inject BrowserPersistenceService Persistence
-@inject IDialogService DialogService
-
 <PageTitle>DB Explorer</PageTitle>
-
 <MudContainer MaxWidth="MaxWidth.False" Class="pa-4">
     <MudStack Spacing="3">
-        <MudText Typo="Typo.h4">DB Explorer</MudText>
-
         <MudPaper Class="pa-4" Elevation="1">
             <MudText Typo="Typo.h6" Class="mb-3">Connection</MudText>
-            <MudAutocomplete T="string"
-                             Label="Database"
-                             Value="selectedDatabase"
-                             ValueChanged="SelectDatabase"
-                             SearchFunc="SearchDatabases"
-                             Variant="Variant.Outlined"
-                             Dense="true"
-                             Clearable="true"
-                             ResetValueOnEmptyText="true"
-                             CoerceText="true"
-                             MaxItems="100"/>
+            <MudTextField @bind-Value="connectionString" Label="Connection string" Variant="Variant.Outlined"/>
+            <MudButton Variant="Variant.Filled" OnClick="ConnectionStringChanged">Load Databases</MudButton>
+            <MudAutocomplete T="string" Label="Database" Value="selectedDatabase" ValueChanged="SelectDatabase"
+                             SearchFunc="SearchDatabases" Variant="Variant.Outlined" Dense="true" Clearable="true"
+                             ResetValueOnEmptyText="true" CoerceText="true" MaxItems="100"/>
+            <MudSwitch T="bool" @bind-Value="hideEmptyIncomingRelations" Color="Color.Primary"
+                       Label="Hide empty incoming"/>
         </MudPaper>
-
-        @if (selectedDatabase != null)
+        @if (selectedDatabase is not null)
         {
             <MudPaper Class="pa-4" Elevation="1">
                 <MudText Typo="Typo.h6" Class="mb-3">Table</MudText>
-                <MudAutocomplete T="string"
-                                 Label="Table"
-                                 Value="selectedTable"
-                                 ValueChanged="SelectTable"
-                                 SearchFunc="SearchTables"
-                                 Variant="Variant.Outlined"
-                                 Dense="true"
-                                 Clearable="true"
-                                 ResetValueOnEmptyText="true"
-                                 CoerceText="true"
-                                 MaxItems="100"/>
-
-                @if (selectedTable != null)
+                <MudAutocomplete T="string" Label="Table" Value="selectedTable" ValueChanged="SelectTable"
+                                 SearchFunc="SearchTables" Variant="Variant.Outlined" Dense="true" Clearable="true"
+                                 ResetValueOnEmptyText="true" CoerceText="true" MaxItems="100"/>
+                @if (selectedTable is not null)
                 {
                     <MudDivider Class="my-4"/>
                     <MudText Typo="Typo.subtitle1" Class="mb-3">Where</MudText>
-
-                    <MudStack Spacing="2">
-                        @foreach (var clause in whereClauses)
+                    <MudStack Spacing="2"> @foreach (var clause in whereClauses)
                         {
-                            <div class="where-row">
-                                @if (clause != whereClauses[0])
+                            <div class="where-row"> @if (clause != whereClauses[0])
                                 {
-                                    <MudSelect T="LogicalConnector"
-                                               Label="Join"
-                                               @bind-Value="clause.Connector"
-                                               Variant="Variant.Outlined"
-                                               Dense="true"
-                                               Class="where-join">
+                                    <MudSelect T="LogicalConnector" Label="Join" @bind-Value="clause.Connector"
+                                               Variant="Variant.Outlined" Dense="true" Class="where-join">
                                         <MudSelectItem Value="LogicalConnector.And">And</MudSelectItem>
                                         <MudSelectItem Value="LogicalConnector.Or">Or</MudSelectItem>
                                     </MudSelect>
                                 }
-
-                                <MudAutocomplete T="string"
-                                                 Label="Column"
-                                                 @bind-Value="clause.Column"
-                                                 SearchFunc="SearchSelectedTableColumns"
-                                                 Variant="Variant.Outlined"
-                                                 Dense="true"
-                                                 Clearable="true"
-                                                 ResetValueOnEmptyText="true"
-                                                 CoerceText="true"
-                                                 MaxItems="100"
-                                                 Class="where-column"/>
-
-                                <MudSelect T="WhereOperator"
-                                           Label="Operator"
-                                           @bind-Value="clause.Operator"
-                                           Variant="Variant.Outlined"
-                                           Dense="true"
-                                           Class="where-operator">
+                                <MudAutocomplete T="string" Label="Column" @bind-Value="clause.Column"
+                                                 SearchFunc="SearchSelectedTableColumns" Variant="Variant.Outlined"
+                                                 Dense="true" Clearable="true" ResetValueOnEmptyText="true"
+                                                 CoerceText="true" MaxItems="100" Class="where-column"/>
+                                <MudSelect T="WhereOperator" Label="Operator" @bind-Value="clause.Operator"
+                                           Variant="Variant.Outlined" Dense="true" Class="where-operator">
                                     <MudSelectItem Value="WhereOperator.Equals">=</MudSelectItem>
                                     <MudSelectItem Value="WhereOperator.NotEquals">&lt;&gt;</MudSelectItem>
                                     <MudSelectItem Value="WhereOperator.GreaterThan">&gt;</MudSelectItem>
@@ -91,107 +49,67 @@
                                     <MudSelectItem Value="WhereOperator.IsNull">IS NULL</MudSelectItem>
                                     <MudSelectItem Value="WhereOperator.IsNotNull">IS NOT NULL</MudSelectItem>
                                 </MudSelect>
-
-                                <MudTextField T="string"
-                                              Label="Value"
-                                              @bind-Value="clause.Value"
+                                <MudTextField T="string" Label="Value" @bind-Value="clause.Value"
                                               Variant="Variant.Outlined"
                                               Disabled="clause.Operator is WhereOperator.IsNull or WhereOperator.IsNotNull"
                                               Class="where-value"/>
-
-                                <MudIconButton Icon="@Icons.Material.Filled.Delete"
-                                               Color="Color.Error"
-                                               Size="Size.Small"
-                                               Disabled="@(whereClauses.Count == 1)"
+                                <MudIconButton Icon="@Icons.Material.Filled.Delete" Color="Color.Error"
+                                               Size="Size.Small" Disabled="@(whereClauses.Count == 1)"
                                                OnClick="@(() => RemoveWhereClause(clause))"/>
                             </div>
                         }
-
                         <MudStack Row="true" Spacing="1">
-                            <MudButton Variant="Variant.Outlined"
-                                       Color="Color.Primary"
-                                       Size="Size.Small"
-                                       StartIcon="@Icons.Material.Filled.Add"
-                                       OnClick="AddWhereClause">
-                                Clause
+                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                       StartIcon="@Icons.Material.Filled.Add" OnClick="AddWhereClause"> Clause
                             </MudButton>
-                            <MudButton Variant="Variant.Filled"
-                                       Color="Color.Primary"
-                                       Size="Size.Small"
-                                       StartIcon="@Icons.Material.Filled.FilterAlt"
-                                       OnClick="ApplyWhereClauses">
-                                Apply
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
+                                       StartIcon="@Icons.Material.Filled.FilterAlt" OnClick="ApplyWhereClauses"> Apply
                             </MudButton>
-                            <MudButton Variant="Variant.Text"
-                                       Color="Color.Default"
-                                       Size="Size.Small"
-                                       OnClick="ClearWhereClauses">
-                                Clear
+                            <MudButton Variant="Variant.Text" Color="Color.Default" Size="Size.Small"
+                                       OnClick="ClearWhereClauses"> Clear
                             </MudButton>
                         </MudStack>
-                    </MudStack>
-
-                    @if (!string.IsNullOrWhiteSpace(whereError))
+                    </MudStack> @if (!string.IsNullOrWhiteSpace(whereError))
                     {
                         <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-3">@whereError</MudAlert>
                     }
                 }
             </MudPaper>
         }
-
         @if (rootNodes.Any())
         {
             <MudPaper Class="pa-4" Elevation="1">
                 <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center" Class="mb-3">
                     <MudText Typo="Typo.h6">Data</MudText>
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="data-actions">
-                        <MudSelect T="string"
-                                   Label="Copy hidden from"
-                                   Value="copyHiddenSourceDatabase"
-                                   ValueChanged="value => copyHiddenSourceDatabase = value"
-                                   Variant="Variant.Outlined"
-                                   Dense="true"
-                                   Clearable="true"
-                                   Class="copy-hidden-select">
-                            @foreach (var database in GetHiddenColumnCopySources())
+                        <MudSelect T="string" Label="Copy hidden from" Value="copyHiddenSourceDatabase"
+                                   ValueChanged="value => copyHiddenSourceDatabase = value" Variant="Variant.Outlined"
+                                   Dense="true" Clearable="true"
+                                   Class="copy-hidden-select"> @foreach (var database in GetHiddenColumnCopySources())
                             {
                                 <MudSelectItem Value="@database">@database</MudSelectItem>
                             }
                         </MudSelect>
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Primary"
-                                   Size="Size.Small"
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
                                    StartIcon="@Icons.Material.Filled.ContentCopy"
                                    Disabled="@string.IsNullOrWhiteSpace(copyHiddenSourceDatabase)"
-                                   OnClick="CopyHiddenColumnsFromDatabase">
-                            Copy hidden
+                                   OnClick="CopyHiddenColumnsFromDatabase"> Copy hidden
                         </MudButton>
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Primary"
-                                   Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.VisibilityOff"
-                                   OnClick="OpenHiddenColumnsDialog">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.VisibilityOff" OnClick="OpenHiddenColumnsDialog">
                             Hidden columns (@HiddenColumnCount)
                         </MudButton>
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Error"
-                                   Size="Size.Small"
-                                   StartIcon="@Icons.Material.Filled.RestartAlt"
-                                   OnClick="ResetCurrentDatabaseState">
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small"
+                                   StartIcon="@Icons.Material.Filled.RestartAlt" OnClick="ResetCurrentDatabaseState">
                             Reset filters/hidden
                         </MudButton>
                     </MudStack>
                 </MudStack>
                 @foreach (var node in rootNodes)
                 {
-                    <DataNodeView Node="node"
-                                  ForeignKeys="foreignKeys"
-                                  PrimaryKeys="primaryKeys"
-                                  HiddenColumns="hiddenColumns"
-                                  OnHideColumn="HideColumn"
-                                  OnExpand="LoadOrExpandNode"
-                                  OnLoadRelation="LoadRelation"
-                                  OnApplyQuery="ApplyNodeQuery"
+                    <DataNodeView Node="node" ForeignKeys="foreignKeys" PrimaryKeys="primaryKeys"
+                                  HiddenColumns="hiddenColumns" OnHideColumn="HideColumn" OnExpand="LoadOrExpandNode"
+                                  OnLoadRelation="LoadRelation" OnApplyQuery="ApplyNodeQuery"
                                   OnFilterByPrimaryKey="FilterByPrimaryKey"/>
                 }
             </MudPaper>
@@ -201,59 +119,41 @@
 
 @code {
     string connectionString = "Data Source=OLIVER-LAPTOP;Initial Catalog=master;Integrated Security=True;Encrypt=False";
-
-    List<string> databases = [];
-    List<string> tables = [];
-    List<string> selectedTableColumns = [];
-
-    string? selectedDatabase;
-    string? selectedTable;
-    string? whereError;
-    string? copyHiddenSourceDatabase;
-
+    List<string> databases = [], tables = [], selectedTableColumns = [];
+    string? selectedDatabase, selectedTable, whereError, copyHiddenSourceDatabase;
     List<ForeignKey> foreignKeys = [];
     List<PrimaryKeyColumn> primaryKeys = [];
     List<WhereClause> whereClauses = [new()];
-
     List<DataNode> rootNodes = [];
     Dictionary<string, List<string>> hiddenColumns = [];
     BrowserPersistenceState persistenceState = new();
-    bool persistenceLoaded;
-    bool restoringState;
-
+    bool persistenceLoaded, restoringState;
     int HiddenColumnCount => hiddenColumns.Values.Sum(columns => columns.Count);
 
     protected override async Task OnInitializedAsync()
     {
-        await using var ctx = new SqlConnection(connectionString);
-        await ctx.OpenAsync();
+        await LoadDatabases();
+    }
 
-        await using var cmd = new SqlCommand("SELECT name FROM sys.databases ORDER BY name", ctx);
-        await using var reader = await cmd.ExecuteReaderAsync();
-
-        while (await reader.ReadAsync())
-            databases.Add(reader.GetString(0));
+    async Task HydrateIncomingRelationCounts(DataNode node)
+    {
+        if (selectedDatabase is null) return;
+        await BrowserService.LoadIncomingRelationCounts(connectionString, selectedDatabase, node, foreignKeys);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
-            return;
-
+        if (!firstRender) return;
         persistenceState = await Persistence.LoadAsync();
         persistenceLoaded = true;
-
-        if (!string.IsNullOrWhiteSpace(persistenceState.LastDatabase) &&
-            databases.Contains(persistenceState.LastDatabase, StringComparer.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(persistenceState.LastDatabase) && databases.Contains(persistenceState.LastDatabase, StringComparer.OrdinalIgnoreCase))
         {
             restoringState = true;
-            await SelectDatabase(persistenceState.LastDatabase, saveSelection: false);
-
-            var databaseState = GetDatabaseState(selectedDatabase, create: false);
-            if (!string.IsNullOrWhiteSpace(databaseState?.LastTable) &&
-                tables.Contains(databaseState.LastTable, StringComparer.OrdinalIgnoreCase))
+            await SelectDatabase(persistenceState.LastDatabase, false);
+            var databaseState = GetDatabaseState(selectedDatabase, false);
+            if (!string.IsNullOrWhiteSpace(databaseState?.LastTable) && tables.Contains(databaseState.LastTable, StringComparer.OrdinalIgnoreCase))
             {
-                await SelectTable(databaseState.LastTable, saveSelection: false);
+                await SelectTable(databaseState.LastTable, false);
             }
 
             restoringState = false;
@@ -262,269 +162,130 @@
         StateHasChanged();
     }
 
-    async Task SelectDatabase(string? db)
+    async Task ConnectionStringChanged()
     {
-        await SelectDatabase(db, true);
-    }
-
-    async Task SelectDatabase(string? db, bool saveSelection = true)
-    {
-        if (string.IsNullOrWhiteSpace(db))
-        {
-            selectedDatabase = null;
-            selectedTable = null;
-            copyHiddenSourceDatabase = null;
-            tables.Clear();
-            selectedTableColumns.Clear();
-            rootNodes.Clear();
-            foreignKeys.Clear();
-            primaryKeys.Clear();
-            hiddenColumns.Clear();
-            ResetWhereClauses();
-            return;
-        }
-
-        selectedDatabase = db;
+        selectedDatabase = null;
         selectedTable = null;
+        whereError = null;
         copyHiddenSourceDatabase = null;
+        databases.Clear();
         tables.Clear();
         selectedTableColumns.Clear();
         rootNodes.Clear();
+        foreignKeys.Clear();
+        primaryKeys.Clear();
+        hiddenColumns.Clear();
         ResetWhereClauses();
-        LoadCurrentDatabaseHiddenColumns();
-
-        await using var ctx = new SqlConnection(connectionString);
-        await ctx.OpenAsync();
-        await ctx.ChangeDatabaseAsync(db);
-
-        await using (var cmd = new SqlCommand("SELECT name FROM sys.tables ORDER BY name", ctx))
-        await using (var reader = await cmd.ExecuteReaderAsync())
-        {
-            while (await reader.ReadAsync())
-                tables.Add(reader.GetString(0));
-        }
-
-        foreignKeys = await LoadForeignKeys();
-        primaryKeys = await LoadPrimaryKeys();
-
-        if (saveSelection)
-        {
-            persistenceState.LastDatabase = selectedDatabase;
-            GetDatabaseState(selectedDatabase, create: true);
-            await SavePersistence();
-        }
+        await LoadDatabases();
     }
 
-    async Task SelectTable(string? table)
+    async Task LoadDatabases()
     {
-        await SelectTable(table, true);
+        databases = await BrowserService.LoadDatabases(connectionString);
     }
 
-    async Task SelectTable(string? table, bool saveSelection = true)
+    bool hideEmptyIncomingRelations = true;
+    async Task SelectDatabase(string? db) => await SelectDatabase(db, true);
+
+    async Task SelectDatabase(string? db, bool saveSelection)
+    {
+        ResetSelection(db);
+        if (selectedDatabase is null) return;
+        LoadCurrentDatabaseHiddenColumns();
+        tables = await BrowserService.LoadTables(connectionString, selectedDatabase);
+        foreignKeys = await BrowserService.LoadForeignKeys(connectionString, selectedDatabase);
+        primaryKeys = await BrowserService.LoadPrimaryKeys(connectionString, selectedDatabase);
+        if (!saveSelection) return;
+        persistenceState.LastDatabase = selectedDatabase;
+        GetDatabaseState(selectedDatabase, true);
+        await SavePersistence();
+    }
+
+    async Task SelectTable(string? table) => await SelectTable(table, true);
+
+    async Task SelectTable(string? table, bool saveSelection)
     {
         whereError = null;
         selectedTable = string.IsNullOrWhiteSpace(table) ? null : table;
+        ClearTableData();
+        if (selectedTable is null || selectedDatabase is null) return;
+        selectedTableColumns = await BrowserService.LoadTableColumns(connectionString, selectedDatabase, selectedTable);
+        whereClauses = FromPersistedWhereClauses(GetTableState(selectedTable, true)?.WhereClauses);
+        await LoadSelectedTable();
+        if (!saveSelection) return;
+        if (GetDatabaseState(selectedDatabase, true) is { } databaseState) databaseState.LastTable = selectedTable;
+        await SavePersistence();
+    }
+
+    void ResetSelection(string? db)
+    {
+        selectedDatabase = string.IsNullOrWhiteSpace(db) ? null : db;
+        selectedTable = copyHiddenSourceDatabase = null;
+        tables.Clear();
+        selectedTableColumns.Clear();
+        rootNodes.Clear();
+        foreignKeys.Clear();
+        primaryKeys.Clear();
+        hiddenColumns.Clear();
+        ResetWhereClauses();
+    }
+
+    void ClearTableData()
+    {
         selectedTableColumns.Clear();
         rootNodes.Clear();
         ResetWhereClauses();
-
-        if (selectedTable is null)
-            return;
-
-        selectedTableColumns = await LoadTableColumns(selectedTable);
-        var tableState = GetTableState(selectedTable, create: true);
-        whereClauses = FromPersistedWhereClauses(tableState?.WhereClauses);
-        await LoadSelectedTable();
-
-        if (saveSelection)
-        {
-            var databaseState = GetDatabaseState(selectedDatabase, create: true);
-            if (databaseState is not null)
-                databaseState.LastTable = selectedTable;
-
-            await SavePersistence();
-        }
     }
 
     async Task LoadSelectedTable()
     {
-        if (selectedTable is null)
-            return;
-
-        var currentSortClauses = rootNodes.FirstOrDefault()?.QuerySortClauses;
-        rootNodes.Clear();
-        var node = await LoadTableNode(selectedTable, null, null, GetActiveWhereClauses(), currentSortClauses);
+        if (selectedDatabase is null || selectedTable is null) return;
+        var sortClauses = rootNodes.FirstOrDefault()?.QuerySortClauses;
+        var node = await BrowserService.LoadTableNode(connectionString, selectedDatabase, selectedTable, clauses: ActiveWhereClauses(), sortClauses: sortClauses);
         node.IsRoot = true;
         node.QueryWhereClauses = CloneWhereClauses(whereClauses);
+        await HydrateIncomingRelationCounts(node);
         rootNodes = [node];
-    }
-
-    async Task<DataNode> LoadTableNode(
-        string table,
-        string? baseWhereColumn,
-        object? baseWhereValue,
-        IReadOnlyList<WhereClause>? clauses = null,
-        IReadOnlyList<SortClause>? sortClauses = null)
-    {
-        if (selectedDatabase is null)
-            throw new InvalidOperationException("Select a database before loading table data.");
-
-        var tableColumns = await LoadTableColumns(table);
-
-        await using var ctx = new SqlConnection(connectionString);
-        await ctx.OpenAsync();
-        await ctx.ChangeDatabaseAsync(selectedDatabase);
-
-        var sql = $"SELECT TOP 100 * FROM {QuoteIdentifier(table)}";
-        var conditions = new List<string>();
-        await using var cmd = new SqlCommand();
-        cmd.Connection = ctx;
-
-        if (baseWhereColumn != null)
-        {
-            var column = FindMatchingColumn(tableColumns, baseWhereColumn);
-            conditions.Add($"{QuoteIdentifier(column)} = @baseVal");
-            cmd.Parameters.AddWithValue("@baseVal", baseWhereValue ?? DBNull.Value);
-        }
-
-        var whereSql = BuildWhereSql(clauses ?? [], cmd, tableColumns, "where");
-        if (whereSql.Length > 0)
-            conditions.Add($"({whereSql})");
-
-        if (conditions.Count > 0)
-            sql += $" WHERE {string.Join(" AND ", conditions)}";
-
-        var orderBySql = BuildOrderBySql(sortClauses ?? [], tableColumns);
-        if (orderBySql.Length > 0)
-            sql += $" ORDER BY {orderBySql}";
-
-        cmd.CommandText = sql;
-
-        var node = await ReadDataNode(table, cmd);
-        node.BaseWhereColumn = baseWhereColumn;
-        node.BaseWhereValue = baseWhereValue;
-        var tableState = GetTableState(table, create: true);
-        node.QueryWhereClauses = CloneWhereClauses(clauses ?? FromPersistedWhereClauses(tableState?.WhereClauses));
-        node.QuerySortClauses = CloneSortClauses(sortClauses ?? FromPersistedSortClauses(tableState?.SortClauses));
-        return node;
-    }
-
-    async Task<DataNode> LoadTableNode(string table, IReadOnlyList<WhereClause> clauses)
-    {
-        var node = await LoadTableNode(table, null, null, clauses, null);
-        node.QueryWhereClauses = CloneWhereClauses(whereClauses);
-        return node;
-    }
-
-    static async Task<DataNode> ReadDataNode(string table, SqlCommand cmd)
-    {
-        await using var reader = await cmd.ExecuteReaderAsync();
-
-        var columns = reader.GetColumnSchema().Select(c => c.ColumnName).ToList();
-        var rows = new List<Dictionary<string, object>>();
-
-        while (await reader.ReadAsync())
-        {
-            var dict = new Dictionary<string, object>();
-
-            foreach (var col in columns)
-                dict[col] = reader[col];
-
-            rows.Add(dict);
-        }
-
-        return new DataNode
-        {
-            Table = table,
-            Columns = columns,
-            Rows = rows
-        };
-    }
-
-    async Task ExpandNode(DataNode node)
-    {
-        if (node.DeferredLoad is not null)
-            return;
-
-        node.IsExpanded = !node.IsExpanded;
-    }
-
-    async Task<int> CountRows(string table, string column, object value)
-    {
-        if (selectedDatabase is null)
-            throw new InvalidOperationException("Select a database before counting related rows.");
-
-        await using var ctx = new SqlConnection(connectionString);
-        await ctx.OpenAsync();
-        await ctx.ChangeDatabaseAsync(selectedDatabase);
-
-        await using var cmd = new SqlCommand(
-            $"SELECT COUNT(1) FROM {QuoteIdentifier(table)} WHERE {QuoteIdentifier(column)} = @val",
-            ctx);
-
-        cmd.Parameters.AddWithValue("@val", value ?? DBNull.Value);
-
-        return Convert.ToInt32(await cmd.ExecuteScalarAsync());
     }
 
     async Task LoadOrExpandNode(DataNode node)
     {
-        if (node.DeferredLoad != null)
+        if (node.DeferredLoad is null)
         {
-            var loaded = await node.DeferredLoad();
-            node.Columns = loaded.Columns;
-            node.Rows = loaded.Rows;
-            node.RelationDescription = loaded.RelationDescription;
-            node.RelationKey = loaded.RelationKey;
-            node.BaseWhereColumn = loaded.BaseWhereColumn;
-            node.BaseWhereValue = loaded.BaseWhereValue;
-            node.QueryWhereClauses = loaded.QueryWhereClauses;
-            node.QuerySortClauses = loaded.QuerySortClauses;
-            node.DeferredLoad = null;
-            node.IsExpanded = true;
-        }
-        else
-        {
-            await ExpandNode(node);
+            node.IsExpanded = !node.IsExpanded;
+            StateHasChanged();
+            return;
         }
 
+        var loaded = await node.DeferredLoad();
+        node.Columns = loaded.Columns;
+        node.Rows = loaded.Rows;
+        node.RelationDescription = loaded.RelationDescription;
+        node.RelationKey = loaded.RelationKey;
+        node.BaseWhereColumn = loaded.BaseWhereColumn;
+        node.BaseWhereValue = loaded.BaseWhereValue;
+        node.QueryWhereClauses = loaded.QueryWhereClauses;
+        node.QuerySortClauses = loaded.QuerySortClauses;
+        node.DeferredLoad = null;
+        node.IsExpanded = true;
+        await HydrateIncomingRelationCounts(node);
         StateHasChanged();
     }
 
     async Task ApplyNodeQuery(QueryUpdateRequest request)
     {
+        if (selectedDatabase is null) return;
         var node = request.Node;
-        node.QueryError = null;
-
-        var invalidWhereClause = node.QueryWhereClauses.FirstOrDefault(clause => IsInvalidWhereClause(clause, node.Columns));
-        if (invalidWhereClause != null)
-        {
-            node.QueryError = "Each active filter needs a valid column and, except for IS NULL operators, a value.";
-            return;
-        }
-
-        var invalidSortClause = node.QuerySortClauses.FirstOrDefault(clause =>
-            !string.IsNullOrWhiteSpace(clause.Column) &&
-            !node.Columns.Contains(clause.Column, StringComparer.OrdinalIgnoreCase));
-        if (invalidSortClause != null)
-        {
-            node.QueryError = "Each active sort needs a valid column.";
-            return;
-        }
-
-        var loaded = await LoadTableNode(
-            node.Table,
-            node.BaseWhereColumn,
-            node.BaseWhereValue,
-            node.QueryWhereClauses,
-            node.QuerySortClauses);
-
+        node.QueryError = ValidateNodeQuery(node);
+        if (node.QueryError is not null) return;
+        var loaded = await BrowserService.LoadTableNode(connectionString, selectedDatabase, node.Table, node.BaseWhereColumn, node.BaseWhereValue, node.QueryWhereClauses, node.QuerySortClauses);
         node.Columns = loaded.Columns;
         node.Rows = loaded.Rows;
         node.Children.Clear();
         node.IsExpanded = false;
         node.QueryError = null;
         node.DeferredLoad = null;
+        await HydrateIncomingRelationCounts(node);
         await SaveTableQuery(node.Table, node.QueryWhereClauses, node.QuerySortClauses);
         StateHasChanged();
     }
@@ -532,241 +293,109 @@
     async Task FilterByPrimaryKey(PrimaryKeyFilterRequest request)
     {
         var node = request.Node;
-        var pkClauses = BuildPrimaryKeyClauses(node.Table, request.Row);
-
-        if (pkClauses.Count == 0)
+        var clauses = BuildPrimaryKeyClauses(primaryKeys, node.Table, request.Row);
+        if (clauses.Count == 0)
         {
             node.QueryError = $"No primary key value was available for {node.Table}.";
             StateHasChanged();
             return;
         }
 
-        if (node.IsRoot)
+        if (!node.IsRoot)
         {
-            whereError = null;
-            whereClauses = pkClauses;
-            await LoadSelectedTable();
-            await SaveSelectedTableQuery();
+            node.QueryWhereClauses = clauses;
+            await ApplyNodeQuery(new QueryUpdateRequest(node));
             return;
         }
 
-        node.QueryWhereClauses = pkClauses;
-        await ApplyNodeQuery(new QueryUpdateRequest(node));
+        whereError = null;
+        whereClauses = clauses;
+        await LoadSelectedTable();
+        await SaveSelectedTableQuery();
     }
 
     async Task LoadRelation(RelationLoadRequest request)
     {
-        var node = request.Node;
-        var fk = request.ForeignKey;
-        var relation = request.Direction == RelationDirection.Outgoing
-            ? await LoadOutgoingRelation(fk, request.Row)
-            : await LoadIncomingRelation(fk, request.Row);
-
-        if (relation is null)
-            return;
-
-        var existingRelation = node.Children.FirstOrDefault(child => child.RelationKey == relation.RelationKey);
-        if (existingRelation is null)
-        {
-            node.Children.Add(relation);
-        }
-        else
-        {
-            existingRelation.IsExpanded = true;
-        }
-
-        node.IsExpanded = true;
+        if (selectedDatabase is null) return;
+        var relation = await BrowserService.LoadRelationNode(connectionString, selectedDatabase, request.Direction, request.ForeignKey, request.Row);
+        if (relation is null) return;
+        await HydrateIncomingRelationCounts(relation);
+        var existing = request.Node.Children.FirstOrDefault(child => child.RelationKey == relation.RelationKey);
+        if (existing is null) request.Node.Children.Add(relation);
+        else existing.IsExpanded = true;
+        request.Node.IsExpanded = true;
         StateHasChanged();
     }
 
-    async Task<DataNode?> LoadOutgoingRelation(ForeignKey fk, Dictionary<string, object> row)
-    {
-        if (!row.TryGetValue(fk.FromColumn, out var value) || IsEmptyRelationValue(value))
-            return null;
-
-        var child = await LoadTableNode(fk.ToTable, fk.ToColumn, value);
-        child.RelationDescription = $"{fk.FromColumn} -> {fk.ToTable}.{fk.ToColumn}";
-        child.RelationKey = BuildRelationKey(RelationDirection.Outgoing, fk, value);
-        return child;
-    }
-
-    async Task<DataNode?> LoadIncomingRelation(ForeignKey fk, Dictionary<string, object> row)
-    {
-        if (!row.TryGetValue(fk.ToColumn, out var value) || IsEmptyRelationValue(value))
-            return null;
-
-        var count = await CountRows(fk.FromTable, fk.FromColumn, value);
-        var description = $"{fk.FromTable}.{fk.FromColumn} -> {fk.ToColumn}";
-
-        if (count > 100)
-        {
-            return new DataNode
-            {
-                Table = fk.FromTable,
-                Columns = ["Info"],
-                Rows = [
-                    new Dictionary<string, object>
-                    {
-                        ["Info"] = $"{count} rows - expand to load"
-                    }
-                ],
-                RelationDescription = description,
-                RelationKey = BuildRelationKey(RelationDirection.Incoming, fk, value),
-                DeferredLoad = async () =>
-                {
-                    var loaded = await LoadTableNode(fk.FromTable, fk.FromColumn, value);
-                    loaded.RelationDescription = description;
-                    loaded.RelationKey = BuildRelationKey(RelationDirection.Incoming, fk, value);
-                    return loaded;
-                }
-            };
-        }
-
-        var child = await LoadTableNode(fk.FromTable, fk.FromColumn, value);
-        child.RelationDescription = description;
-        child.RelationKey = BuildRelationKey(RelationDirection.Incoming, fk, value);
-        return child;
-    }
-
-    static bool IsEmptyRelationValue(object? value) =>
-        value is null or DBNull || string.IsNullOrWhiteSpace(value.ToString());
-
-    static string BuildRelationKey(RelationDirection direction, ForeignKey fk, object value) =>
-        $"{direction}|{fk.FromTable}|{fk.FromColumn}|{fk.ToTable}|{fk.ToColumn}|{value}";
-
     async Task HideColumn(ColumnVisibilityRequest request)
     {
-        if (!hiddenColumns.TryGetValue(request.Table, out var columns))
-        {
-            columns = [];
-            hiddenColumns[request.Table] = columns;
-        }
-
-        if (!columns.Contains(request.Column, StringComparer.OrdinalIgnoreCase))
-            columns.Add(request.Column);
-
+        if (!hiddenColumns.TryGetValue(request.Table, out var columns)) hiddenColumns[request.Table] = columns = [];
+        if (!columns.Contains(request.Column, StringComparer.OrdinalIgnoreCase)) columns.Add(request.Column);
         await SaveHiddenColumns();
     }
 
     async Task OpenHiddenColumnsDialog()
     {
-        var parameters = new DialogParameters
-        {
-            ["HiddenColumns"] = CloneHiddenColumns(hiddenColumns)
-        };
-
-        var options = new DialogOptions
-        {
-            CloseButton = true,
-            FullWidth = true,
-            MaxWidth = MaxWidth.Medium
-        };
-
-        var dialog = await DialogService.ShowAsync<HiddenColumnsDialog>("Hidden columns", parameters, options);
+        var dialog = await DialogService.ShowAsync<HiddenColumnsDialog>("Hidden columns", new DialogParameters { ["HiddenColumns"] = CloneHiddenColumns(hiddenColumns) }, new DialogOptions { CloseButton = true, FullWidth = true, MaxWidth = MaxWidth.Medium });
         var result = await dialog.Result;
-
-        if (result is null || result.Canceled || result.Data is not Dictionary<string, List<string>> updatedHiddenColumns)
-            return;
-
-        hiddenColumns = updatedHiddenColumns;
-        RemoveEmptyHiddenColumnEntries();
+        if (result is null || result.Canceled || result.Data is not Dictionary<string, List<string>> updated) return;
+        hiddenColumns = updated;
         await SaveHiddenColumns();
     }
 
     async Task SaveHiddenColumns()
     {
         RemoveEmptyHiddenColumnEntries();
-        var databaseState = GetDatabaseState(selectedDatabase, create: true);
-        if (databaseState is not null)
-            databaseState.HiddenColumns = CloneHiddenColumns(hiddenColumns);
-
+        if (GetDatabaseState(selectedDatabase, true) is { } databaseState) databaseState.HiddenColumns = CloneHiddenColumns(hiddenColumns);
         await SavePersistence();
         StateHasChanged();
     }
 
-    void RemoveEmptyHiddenColumnEntries()
-    {
-        foreach (var table in hiddenColumns.Where(entry => entry.Value.Count == 0).Select(entry => entry.Key).ToList())
-            hiddenColumns.Remove(table);
-    }
-
-    static Dictionary<string, List<string>> CloneHiddenColumns(Dictionary<string, List<string>> source) =>
-        source.ToDictionary(entry => entry.Key, entry => entry.Value.ToList());
-
-    IEnumerable<string> GetHiddenColumnCopySources()
-    {
-        return persistenceState.Databases
-            .Where(entry =>
-                !string.Equals(entry.Key, selectedDatabase, StringComparison.OrdinalIgnoreCase) &&
-                entry.Value.HiddenColumns.Values.Any(columns => columns.Count > 0))
-            .Select(entry => entry.Key)
-            .Order(StringComparer.OrdinalIgnoreCase);
-    }
+    IEnumerable<string> GetHiddenColumnCopySources() => persistenceState.Databases.Where(x => !string.Equals(x.Key, selectedDatabase, StringComparison.OrdinalIgnoreCase)).Where(x => x.Value.HiddenColumns.Values.Any(columns => columns.Count > 0)).Select(x => x.Key).Order(StringComparer.OrdinalIgnoreCase);
 
     async Task CopyHiddenColumnsFromDatabase()
     {
-        if (selectedDatabase is null || string.IsNullOrWhiteSpace(copyHiddenSourceDatabase))
-            return;
-
-        var sourceState = GetDatabaseState(copyHiddenSourceDatabase, create: false);
-        if (sourceState is null)
-            return;
-
+        if (selectedDatabase is null || string.IsNullOrWhiteSpace(copyHiddenSourceDatabase)) return;
+        if (GetDatabaseState(copyHiddenSourceDatabase, false) is not { } sourceState) return;
         hiddenColumns = CloneHiddenColumns(sourceState.HiddenColumns);
-        RemoveEmptyHiddenColumnEntries();
         await SaveHiddenColumns();
     }
 
     async Task ResetCurrentDatabaseState()
     {
-        if (selectedDatabase is null)
-            return;
-
+        if (selectedDatabase is null) return;
         var databaseName = selectedDatabase;
-        var databaseKey = FindDatabaseKey(databaseName);
-        if (databaseKey is not null)
-            persistenceState.Databases.Remove(databaseKey);
-
+        if (FindDatabaseKey(databaseName) is { } key) persistenceState.Databases.Remove(key);
         hiddenColumns.Clear();
         copyHiddenSourceDatabase = null;
         ResetWhereClauses();
-
-        var databaseState = GetDatabaseState(databaseName, create: true);
-        if (databaseState is not null)
-            databaseState.LastTable = selectedTable;
-
-        if (string.Equals(persistenceState.LastDatabase, databaseName, StringComparison.OrdinalIgnoreCase))
-            persistenceState.LastDatabase = databaseName;
-
+        if (GetDatabaseState(databaseName, true) is { } databaseState) databaseState.LastTable = selectedTable;
+        if (string.Equals(persistenceState.LastDatabase, databaseName, StringComparison.OrdinalIgnoreCase)) persistenceState.LastDatabase = databaseName;
         await SavePersistence();
-
-        if (selectedTable is not null)
-            await LoadSelectedTable();
-        else
-            StateHasChanged();
+        if (selectedTable is not null) await LoadSelectedTable();
+        else StateHasChanged();
     }
 
     void LoadCurrentDatabaseHiddenColumns()
     {
-        hiddenColumns = CloneHiddenColumns(GetDatabaseState(selectedDatabase, create: true)?.HiddenColumns ?? []);
+        hiddenColumns = CloneHiddenColumns(GetDatabaseState(selectedDatabase, true)?.HiddenColumns ?? []);
         RemoveEmptyHiddenColumnEntries();
+    }
+
+    void RemoveEmptyHiddenColumnEntries()
+    {
+        foreach (var table in hiddenColumns.Where(x => x.Value.Count == 0).Select(x => x.Key).ToList()) hiddenColumns.Remove(table);
     }
 
     async Task SaveSelectedTableQuery()
     {
-        if (selectedTable is null)
-            return;
-
-        var sortClauses = rootNodes.FirstOrDefault()?.QuerySortClauses ?? [new SortClause()];
-        await SaveTableQuery(selectedTable, whereClauses, sortClauses);
+        if (selectedTable is null) return;
+        await SaveTableQuery(selectedTable, whereClauses, rootNodes.FirstOrDefault()?.QuerySortClauses ?? [new()]);
     }
 
     async Task SaveTableQuery(string table, IReadOnlyList<WhereClause> filters, IReadOnlyList<SortClause> sorts)
     {
-        var tableState = GetTableState(table, create: true);
-        if (tableState is null)
-            return;
-
+        if (GetTableState(table, true) is not { } tableState) return;
         tableState.WhereClauses = ToPersistedWhereClauses(filters);
         tableState.SortClauses = ToPersistedSortClauses(sorts);
         await SavePersistence();
@@ -774,110 +403,19 @@
 
     async Task SavePersistence()
     {
-        if (!persistenceLoaded || restoringState)
-            return;
-
-        await Persistence.SaveAsync(persistenceState);
+        if (persistenceLoaded && !restoringState) await Persistence.SaveAsync(persistenceState);
     }
 
-    DatabasePersistenceState? GetDatabaseState(string? database, bool create)
-    {
-        if (string.IsNullOrWhiteSpace(database))
-            return null;
-
-        var key = FindDatabaseKey(database);
-        if (key is not null)
-            return persistenceState.Databases[key];
-
-        if (!create)
-            return null;
-
-        var state = new DatabasePersistenceState();
-        persistenceState.Databases[database] = state;
-        return state;
-    }
-
-    string? FindDatabaseKey(string database) =>
-        persistenceState.Databases.Keys.FirstOrDefault(key =>
-            string.Equals(key, database, StringComparison.OrdinalIgnoreCase));
-
-    TablePersistenceState? GetTableState(string? table, bool create)
-    {
-        if (string.IsNullOrWhiteSpace(table))
-            return null;
-
-        var databaseState = GetDatabaseState(selectedDatabase, create);
-        if (databaseState is null)
-            return null;
-
-        var key = databaseState.Tables.Keys.FirstOrDefault(value =>
-            string.Equals(value, table, StringComparison.OrdinalIgnoreCase));
-        if (key is not null)
-            return databaseState.Tables[key];
-
-        if (!create)
-            return null;
-
-        var state = new TablePersistenceState();
-        databaseState.Tables[table] = state;
-        return state;
-    }
-
-    async Task<List<string>> LoadTableColumns(string table)
-    {
-        if (selectedDatabase is null)
-            throw new InvalidOperationException("Select a database before loading table columns.");
-
-        var columns = new List<string>();
-
-        await using var ctx = new SqlConnection(connectionString);
-        await ctx.OpenAsync();
-        await ctx.ChangeDatabaseAsync(selectedDatabase);
-
-        await using var cmd = new SqlCommand(@"
-SELECT c.name
-FROM sys.columns c
-JOIN sys.tables t ON c.object_id = t.object_id
-WHERE t.name = @table
-ORDER BY c.column_id
-", ctx);
-
-        cmd.Parameters.AddWithValue("@table", table);
-
-        await using var reader = await cmd.ExecuteReaderAsync();
-
-        while (await reader.ReadAsync())
-            columns.Add(reader.GetString(0));
-
-        return columns;
-    }
-
-    Task<IEnumerable<string>> SearchDatabases(string? value, CancellationToken cancellationToken) =>
-        Task.FromResult(SearchList(databases, value));
-
-    Task<IEnumerable<string>> SearchTables(string? value, CancellationToken cancellationToken) =>
-        Task.FromResult(SearchList(tables, value));
-
-    Task<IEnumerable<string>> SearchSelectedTableColumns(string? value, CancellationToken cancellationToken) =>
-        Task.FromResult(SearchList(selectedTableColumns, value));
-
-    static IEnumerable<string> SearchList(IEnumerable<string> values, string? searchText)
-    {
-        if (string.IsNullOrWhiteSpace(searchText))
-            return values;
-
-        return values.Where(value => value.Contains(searchText, StringComparison.OrdinalIgnoreCase));
-    }
+    Task<IEnumerable<string>> SearchDatabases(string? value, CancellationToken cancellationToken) => Task.FromResult(SearchList(databases, value));
+    Task<IEnumerable<string>> SearchTables(string? value, CancellationToken cancellationToken) => Task.FromResult(SearchList(tables, value));
+    Task<IEnumerable<string>> SearchSelectedTableColumns(string? value, CancellationToken cancellationToken) => Task.FromResult(SearchList(selectedTableColumns, value));
+    static IEnumerable<string> SearchList(IEnumerable<string> values, string? searchText) => string.IsNullOrWhiteSpace(searchText) ? values : values.Where(value => value.Contains(searchText, StringComparison.OrdinalIgnoreCase));
 
     async Task ApplyWhereClauses()
     {
         whereError = null;
-
-        if (selectedTable is null)
-            return;
-
-        var invalidClause = whereClauses.FirstOrDefault(IsInvalidWhereClause);
-        if (invalidClause != null)
+        if (selectedTable is null) return;
+        if (whereClauses.Any(IsInvalidWhereClause))
         {
             whereError = "Each active clause needs a selected column and, except for IS NULL operators, a value.";
             return;
@@ -899,10 +437,7 @@ ORDER BY c.column_id
 
     void RemoveWhereClause(WhereClause clause)
     {
-        if (whereClauses.Count == 1)
-            return;
-
-        whereClauses.Remove(clause);
+        if (whereClauses.Count > 1) whereClauses.Remove(clause);
     }
 
     void ResetWhereClauses()
@@ -911,385 +446,28 @@ ORDER BY c.column_id
         whereClauses = [new()];
     }
 
-    IReadOnlyList<WhereClause> GetActiveWhereClauses() =>
-        whereClauses
-            .Where(clause => !string.IsNullOrWhiteSpace(clause.Column))
-            .ToList();
+    IReadOnlyList<WhereClause> ActiveWhereClauses() => whereClauses.Where(clause => !string.IsNullOrWhiteSpace(clause.Column)).ToList();
+    bool IsInvalidWhereClause(WhereClause clause) => DatabaseBrowserQueryBuilder.IsInvalidWhereClause(clause, selectedTableColumns);
 
-    bool IsInvalidWhereClause(WhereClause clause)
+    DatabasePersistenceState? GetDatabaseState(string? database, bool create)
     {
-        return IsInvalidWhereClause(clause, selectedTableColumns);
+        if (string.IsNullOrWhiteSpace(database)) return null;
+        if (FindDatabaseKey(database) is { } key) return persistenceState.Databases[key];
+        if (!create) return null;
+        persistenceState.Databases[database] = new();
+        return persistenceState.Databases[database];
     }
 
-    static bool IsInvalidWhereClause(WhereClause clause, IReadOnlyList<string> columns)
+    string? FindDatabaseKey(string database) => persistenceState.Databases.Keys.FirstOrDefault(key => string.Equals(key, database, StringComparison.OrdinalIgnoreCase));
+
+    TablePersistenceState? GetTableState(string? table, bool create)
     {
-        if (string.IsNullOrWhiteSpace(clause.Column))
-            return false;
-
-        if (!columns.Contains(clause.Column, StringComparer.OrdinalIgnoreCase))
-            return true;
-
-        return OperatorRequiresValue(clause.Operator) && string.IsNullOrWhiteSpace(clause.Value);
+        if (string.IsNullOrWhiteSpace(table) || GetDatabaseState(selectedDatabase, create) is not { } databaseState) return null;
+        var key = databaseState.Tables.Keys.FirstOrDefault(value => string.Equals(value, table, StringComparison.OrdinalIgnoreCase));
+        if (key is not null) return databaseState.Tables[key];
+        if (!create) return null;
+        databaseState.Tables[table] = new();
+        return databaseState.Tables[table];
     }
 
-    static string BuildWhereSql(
-        IReadOnlyList<WhereClause> clauses,
-        SqlCommand cmd,
-        IReadOnlyList<string> columns,
-        string parameterPrefix)
-    {
-        var activeClauses = clauses
-            .Where(clause => !string.IsNullOrWhiteSpace(clause.Column))
-            .ToList();
-
-        if (activeClauses.Count == 0)
-            return string.Empty;
-
-        var parts = new List<string>();
-
-        for (var i = 0; i < activeClauses.Count; i++)
-        {
-            var clause = activeClauses[i];
-            var connector = i == 0 ? string.Empty : $"{GetConnectorSql(clause.Connector)} ";
-            var column = FindMatchingColumn(columns, clause.Column!);
-            var columnSql = QuoteIdentifier(column);
-            var operatorSql = GetOperatorSql(clause.Operator);
-
-            if (!OperatorRequiresValue(clause.Operator))
-            {
-                parts.Add($"{connector}{columnSql} {operatorSql}");
-                continue;
-            }
-
-            var parameterName = $"@{parameterPrefix}{i}";
-            parts.Add($"{connector}{columnSql} {operatorSql} {parameterName}");
-            cmd.Parameters.AddWithValue(parameterName, clause.Value ?? string.Empty);
-        }
-
-        return string.Join(" ", parts);
-    }
-
-    static string BuildOrderBySql(IReadOnlyList<SortClause> clauses, IReadOnlyList<string> columns)
-    {
-        var activeClauses = clauses
-            .Where(clause => !string.IsNullOrWhiteSpace(clause.Column))
-            .ToList();
-
-        if (activeClauses.Count == 0)
-            return string.Empty;
-
-        return string.Join(", ", activeClauses.Select(clause =>
-        {
-            var column = FindMatchingColumn(columns, clause.Column!);
-            var direction = clause.Direction == SortDirection.Descending ? "DESC" : "ASC";
-            return $"{QuoteIdentifier(column)} {direction}";
-        }));
-    }
-
-    static bool OperatorRequiresValue(WhereOperator whereOperator) =>
-        whereOperator is not WhereOperator.IsNull and not WhereOperator.IsNotNull;
-
-    static string GetConnectorSql(LogicalConnector connector) =>
-        connector == LogicalConnector.Or ? "OR" : "AND";
-
-    static string GetOperatorSql(WhereOperator whereOperator) => whereOperator switch
-    {
-        WhereOperator.Equals => "=",
-        WhereOperator.NotEquals => "<>",
-        WhereOperator.GreaterThan => ">",
-        WhereOperator.GreaterThanOrEqual => ">=",
-        WhereOperator.LessThan => "<",
-        WhereOperator.LessThanOrEqual => "<=",
-        WhereOperator.Like => "LIKE",
-        WhereOperator.IsNull => "IS NULL",
-        WhereOperator.IsNotNull => "IS NOT NULL",
-        _ => "="
-    };
-
-    static string FindMatchingColumn(IReadOnlyList<string> columns, string column) =>
-        columns.First(c => string.Equals(c, column, StringComparison.OrdinalIgnoreCase));
-
-    static List<WhereClause> CloneWhereClauses(IReadOnlyList<WhereClause>? clauses)
-    {
-        var clonedClauses = clauses?
-            .Select(clause => new WhereClause
-            {
-                Connector = clause.Connector,
-                Column = clause.Column,
-                Operator = clause.Operator,
-                Value = clause.Value
-            })
-            .ToList() ?? [];
-
-        return clonedClauses.Count == 0 ? [new()] : clonedClauses;
-    }
-
-    static List<WhereClause> FromPersistedWhereClauses(IReadOnlyList<PersistedWhereClause>? clauses)
-    {
-        var mappedClauses = clauses?
-            .Select(clause => new WhereClause
-            {
-                Connector = Enum.TryParse<LogicalConnector>(clause.Connector, out var connector) ? connector : LogicalConnector.And,
-                Column = clause.Column,
-                Operator = Enum.TryParse<WhereOperator>(clause.Operator, out var whereOperator) ? whereOperator : WhereOperator.Equals,
-                Value = clause.Value
-            })
-            .ToList() ?? [];
-
-        return mappedClauses.Count == 0 ? [new()] : mappedClauses;
-    }
-
-    static List<PersistedWhereClause> ToPersistedWhereClauses(IReadOnlyList<WhereClause> clauses)
-    {
-        var persistedClauses = clauses
-            .Select(clause => new PersistedWhereClause
-            {
-                Connector = clause.Connector.ToString(),
-                Column = clause.Column,
-                Operator = clause.Operator.ToString(),
-                Value = clause.Value
-            })
-            .ToList();
-
-        return persistedClauses.Count == 0 ? [new()] : persistedClauses;
-    }
-
-    static List<SortClause> CloneSortClauses(IReadOnlyList<SortClause>? clauses)
-    {
-        var clonedClauses = clauses?
-            .Select(clause => new SortClause
-            {
-                Column = clause.Column,
-                Direction = clause.Direction
-            })
-            .ToList() ?? [];
-
-        return clonedClauses.Count == 0 ? [new()] : clonedClauses;
-    }
-
-    static List<SortClause> FromPersistedSortClauses(IReadOnlyList<PersistedSortClause>? clauses)
-    {
-        var mappedClauses = clauses?
-            .Select(clause => new SortClause
-            {
-                Column = clause.Column,
-                Direction = Enum.TryParse<SortDirection>(clause.Direction, out var direction) ? direction : SortDirection.Ascending
-            })
-            .ToList() ?? [];
-
-        return mappedClauses.Count == 0 ? [new()] : mappedClauses;
-    }
-
-    static List<PersistedSortClause> ToPersistedSortClauses(IReadOnlyList<SortClause> clauses)
-    {
-        var persistedClauses = clauses
-            .Select(clause => new PersistedSortClause
-            {
-                Column = clause.Column,
-                Direction = clause.Direction.ToString()
-            })
-            .ToList();
-
-        return persistedClauses.Count == 0 ? [new()] : persistedClauses;
-    }
-
-    List<WhereClause> BuildPrimaryKeyClauses(string table, Dictionary<string, object> row)
-    {
-        var tablePrimaryKeys = primaryKeys
-            .Where(primaryKey => string.Equals(primaryKey.Table, table, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(primaryKey => primaryKey.Ordinal)
-            .ToList();
-
-        if (tablePrimaryKeys.Count == 0)
-            return [];
-
-        var clauses = new List<WhereClause>();
-
-        foreach (var primaryKey in tablePrimaryKeys)
-        {
-            if (!row.TryGetValue(primaryKey.Column, out var value) || value is null or DBNull)
-                return [];
-
-            clauses.Add(new WhereClause
-            {
-                Connector = LogicalConnector.And,
-                Column = primaryKey.Column,
-                Operator = WhereOperator.Equals,
-                Value = value.ToString()
-            });
-        }
-
-        return clauses;
-    }
-
-    async Task<List<ForeignKey>> LoadForeignKeys()
-    {
-        if (selectedDatabase is null)
-            throw new InvalidOperationException("Select a database before loading foreign keys.");
-
-        var list = new List<ForeignKey>();
-
-        await using var ctx = new SqlConnection(connectionString);
-        await ctx.OpenAsync();
-        await ctx.ChangeDatabaseAsync(selectedDatabase);
-
-        await using var cmd = new SqlCommand(@"
-SELECT
-    tp.name AS FromTable,
-    cp.name AS FromColumn,
-    tr.name AS ToTable,
-    cr.name AS ToColumn
-FROM sys.foreign_keys fk
-JOIN sys.foreign_key_columns fkc ON fk.object_id = fkc.constraint_object_id
-JOIN sys.tables tp ON fkc.parent_object_id = tp.object_id
-JOIN sys.columns cp ON fkc.parent_object_id = cp.object_id AND fkc.parent_column_id = cp.column_id
-JOIN sys.tables tr ON fkc.referenced_object_id = tr.object_id
-JOIN sys.columns cr ON fkc.referenced_object_id = cr.object_id AND fkc.referenced_column_id = cr.column_id
-", ctx);
-
-        await using var reader = await cmd.ExecuteReaderAsync();
-
-        while (await reader.ReadAsync())
-        {
-            list.Add(new ForeignKey(
-                reader.GetString(0),
-                reader.GetString(1),
-                reader.GetString(2),
-                reader.GetString(3)
-            ));
-        }
-
-        return list;
-    }
-
-    async Task<List<PrimaryKeyColumn>> LoadPrimaryKeys()
-    {
-        if (selectedDatabase is null)
-            throw new InvalidOperationException("Select a database before loading primary keys.");
-
-        var list = new List<PrimaryKeyColumn>();
-
-        await using var ctx = new SqlConnection(connectionString);
-        await ctx.OpenAsync();
-        await ctx.ChangeDatabaseAsync(selectedDatabase);
-
-        await using var cmd = new SqlCommand(@"
-SELECT
-    t.name AS TableName,
-    c.name AS ColumnName,
-    ic.key_ordinal AS KeyOrdinal
-FROM sys.key_constraints kc
-JOIN sys.tables t ON kc.parent_object_id = t.object_id
-JOIN sys.index_columns ic ON kc.parent_object_id = ic.object_id AND kc.unique_index_id = ic.index_id
-JOIN sys.columns c ON ic.object_id = c.object_id AND ic.column_id = c.column_id
-WHERE kc.type = 'PK'
-ORDER BY t.name, ic.key_ordinal
-", ctx);
-
-        await using var reader = await cmd.ExecuteReaderAsync();
-
-        while (await reader.ReadAsync())
-        {
-            list.Add(new PrimaryKeyColumn(
-                reader.GetString(0),
-                reader.GetString(1),
-                reader.GetByte(2)
-            ));
-        }
-
-        return list;
-    }
-
-    public class DataNode
-    {
-        public string Table { get; set; } = string.Empty;
-        public string? RelationKey { get; set; }
-        public string? RelationDescription { get; set; }
-        public string? BaseWhereColumn { get; set; }
-        public object? BaseWhereValue { get; set; }
-        public string? QueryError { get; set; }
-        public bool IsRoot { get; set; }
-        public List<string> Columns { get; set; } = [];
-        public List<Dictionary<string, object>> Rows { get; set; } = [];
-        public List<DataNode> Children { get; set; } = [];
-        public List<WhereClause> QueryWhereClauses { get; set; } = [new()];
-        public List<SortClause> QuerySortClauses { get; set; } = [new()];
-        public bool IsExpanded { get; set; }
-        public Func<Task<DataNode>>? DeferredLoad { get; set; }
-    }
-
-    public record ForeignKey(
-        string FromTable,
-        string FromColumn,
-        string ToTable,
-        string ToColumn
-    );
-
-    public record PrimaryKeyColumn(
-        string Table,
-        string Column,
-        int Ordinal
-    );
-
-    public record RelationLoadRequest(
-        DataNode Node,
-        Dictionary<string, object> Row,
-        ForeignKey ForeignKey,
-        RelationDirection Direction
-    );
-
-    public record QueryUpdateRequest(DataNode Node);
-
-    public record PrimaryKeyFilterRequest(
-        DataNode Node,
-        Dictionary<string, object> Row
-    );
-
-    public enum RelationDirection
-    {
-        Outgoing,
-        Incoming
-    }
-
-    public class WhereClause
-    {
-        public LogicalConnector Connector { get; set; } = LogicalConnector.And;
-        public string? Column { get; set; }
-        public WhereOperator Operator { get; set; } = WhereOperator.Equals;
-        public string? Value { get; set; }
-    }
-
-    public class SortClause
-    {
-        public string? Column { get; set; }
-        public SortDirection Direction { get; set; } = SortDirection.Ascending;
-    }
-
-    public enum LogicalConnector
-    {
-        And,
-        Or
-    }
-
-    public enum WhereOperator
-    {
-        Equals,
-        NotEquals,
-        GreaterThan,
-        GreaterThanOrEqual,
-        LessThan,
-        LessThanOrEqual,
-        Like,
-        IsNull,
-        IsNotNull
-    }
-
-    public enum SortDirection
-    {
-        Ascending,
-        Descending
-    }
-
-    static string QuoteIdentifier(string identifier) =>
-        $"[{identifier.Replace("]", "]]")}]";
 }

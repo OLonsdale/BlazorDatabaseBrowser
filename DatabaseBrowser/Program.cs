@@ -10,6 +10,7 @@ builder.Services.AddRazorComponents()
 builder.Services.AddMudServices();
 builder.Services.AddScoped<LocalStorageService>();
 builder.Services.AddScoped<BrowserPersistenceService>();
+builder.Services.AddScoped<DatabaseBrowserService>();
 
 var app = builder.Build();
 
